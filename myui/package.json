@@ -1,0 +1,29 @@
+{
+  "name": "myui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "bun run dev:server & bun run dev:web",
+    "dev:server": "MYUI_DEMO=${MYUI_DEMO:-1} bun --watch src/server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "bun src/server/main.ts",
+    "demo": "bun run build && MYUI_DEMO=1 bun src/server/main.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mdi/js": "^7.4.47",
+    "solid-js": "^1.9"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-solid": "^2.11.17"
+  }
+}
