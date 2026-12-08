@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Thermostat as a dial: drag the knob around a cool-to-warm ring (or tap the ring, or use the
+  arrow keys) to set the target; it shows at once and is sent when you let go. Current
+  temperature and an on/off switch below. Italian and English, light and dark.
+
 ## 0.3.0
 
 - Soft neumorphic style, light and dark: one background colour, controls raised out of it and

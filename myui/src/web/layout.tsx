@@ -7,7 +7,8 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { domainOf } from "../shared/entities";
 import type { TabSummary, ViewItem, ViewSection } from "../shared/tabs";
-import { ActionControl, ClimateControl, SensorReading, StateReading, ToggleControl } from "./controls";
+import { ClimateControl } from "./climate";
+import { ActionControl, SensorReading, StateReading, ToggleControl } from "./controls";
 import { Icon, tabIcons } from "./icons";
 import { t, text } from "./i18n";
 

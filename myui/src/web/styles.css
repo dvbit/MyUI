@@ -13,7 +13,7 @@ body {
 .muted { color: var(--ink-muted); }
 
 /* Shared soft shapes. */
-.lang, .tab[aria-current], .action, button.item, .step, .section[data-framed], .item[data-framed] {
+.lang, .tab[aria-current], .action, button.item, .section[data-framed], .item[data-framed] {
   background: var(--bg); box-shadow: var(--raised-small); border: 1px solid var(--edge);
 }
 
@@ -83,7 +83,6 @@ button.item .item-key { box-shadow: var(--raised-small); }
 .item[data-on] .item-detail { color: var(--accent); font-weight: 500; }
 .item-reading { font-size: 20px; font-weight: 300; letter-spacing: -0.01em; }
 div.item[data-on] .item-reading { color: var(--accent); font-weight: 400; }
-.item-value { font-size: 34px; font-weight: 300; letter-spacing: -0.02em; }
 
 .action {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px;
@@ -93,16 +92,64 @@ div.item[data-on] .item-reading { color: var(--accent); font-weight: 400; }
 .action:active, .action[data-on] { box-shadow: var(--pressed-small); }
 .action[data-on] { color: var(--accent); }
 
-.stepper { display: flex; align-items: center; gap: 16px; width: 100%; padding: 6px 0 4px 54px; }
-.step {
-  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px;
-  color: var(--ink); cursor: pointer; transition: box-shadow var(--duration) var(--ease);
+/* Thermostat: a dial with a cool-to-warm ring, the target on a raised face. */
+.thermostat { flex-direction: column; align-items: center; gap: 18px; padding: 8px 4px 4px; }
+.thermostat-head { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.dial {
+  position: relative; width: min(74vw, 280px); aspect-ratio: 1; border-radius: 50%;
+  touch-action: none; cursor: grab; outline-offset: 6px;
 }
-.step:active { box-shadow: var(--pressed-small); }
-.step-value {
-  font-size: 17px; font-weight: 500; min-width: 72px; padding: 10px 0; text-align: center;
-  border-radius: 999px; box-shadow: var(--pressed-small);
+.dial[aria-disabled] { cursor: default; opacity: 0.55; }
+.dial:active { cursor: grabbing; }
+.dial-ring, .dial-ring::after {
+  position: absolute; inset: 0; border-radius: 50%;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px));
 }
+.dial-ring {
+  background: conic-gradient(from 210deg, var(--temp-cold) 0deg, var(--temp-cool) 80deg, var(--temp-mid) 150deg,
+    var(--temp-warm) 230deg, var(--temp-hot) 300deg, transparent 300deg);
+  transition: filter var(--duration) var(--ease), opacity var(--duration) var(--ease);
+}
+/* The part of the ring past the target fades back into the surface. */
+.dial-ring::after {
+  content: ""; opacity: 0.7;
+  background: conic-gradient(from calc(210deg + var(--dial-sweep)), var(--bg) 0deg,
+    var(--bg) calc(300deg - var(--dial-sweep)), transparent 0deg);
+}
+.thermostat[data-off] .dial-ring { filter: grayscale(1); opacity: 0.45; }
+.dial-face {
+  position: absolute; inset: 15%; border-radius: 50%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px;
+  background: var(--bg); box-shadow: var(--raised); border: 1px solid var(--edge); pointer-events: none;
+}
+.dial-label { font-size: 13px; color: var(--ink-muted); }
+.dial-value { font-size: 40px; font-weight: 300; letter-spacing: -0.02em; }
+.dial-knob {
+  position: absolute; width: 24px; height: 24px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--ink); box-shadow: var(--raised-small); border: 3px solid var(--bg); pointer-events: none;
+}
+.thermostat[data-off] .dial-knob { background: var(--ink-muted); }
+
+.thermostat-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; width: min(100%, 340px); }
+.thermostat-current, .switch-field { display: flex; flex-direction: column; gap: 6px; }
+.switch-field { align-items: flex-end; }
+
+/* On/off switch: an inset track with a raised thumb. */
+.switch {
+  position: relative; width: 60px; height: 34px; padding: 0; border-radius: 999px; border: 0;
+  background: var(--bg); box-shadow: var(--pressed-small); cursor: pointer;
+}
+.switch-thumb {
+  position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--bg); box-shadow: var(--raised-small); border: 1px solid var(--edge);
+  transition: transform var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+.switch[aria-checked="true"] .switch-thumb { transform: translateX(26px); background: var(--accent); }
+.switch:disabled { opacity: 0.55; cursor: default; }
 
 /* Shadows alone are not enough to see focus: a clear ring. */
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:focus-visible, .dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* Only the thermostat's status line carries the "active" colour, not its readings. */
+.thermostat-foot .item-detail { color: var(--ink-muted); font-weight: 400; }
+.thermostat-foot .item-reading { color: var(--ink); font-weight: 300; }
