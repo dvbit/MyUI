@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Soft neumorphic style, light and dark: one background colour, controls raised out of it and
+  pressed in when on; readings sit flat. The tab bar is a recessed track with the current tab
+  raised. Text and state colours meet WCAG AA contrast, and focus shows a clear ring.
+
 ## 0.2.0
 
 - Tabs replace room cards: each tab is focused on one aspect (a room, safety, comfort…), and
