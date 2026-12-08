@@ -8,6 +8,7 @@ import { type ClientMessage, type ServerMessage, type User, isAllowedCall } from
 import { DemoSource } from "./demo";
 import { HaSource, haOptionsFromEnv } from "./ha";
 import { Hub } from "./hub";
+import { plainIp } from "./net";
 import type { Source } from "./source";
 
 const PORT = Number(process.env.PORT ?? 8099);
@@ -56,12 +57,25 @@ async function serveStatic(pathname: string): Promise<Response> {
   });
 }
 
+const refusedLogged = new Set<string>();
+function fromIngress(address: string | undefined): boolean {
+  const ip = plainIp(address);
+  if (ip === INGRESS_PROXY) return true;
+  const key = ip ?? "unknown";
+  if (!refusedLogged.has(key)) {
+    refusedLogged.add(key);
+    console.warn(`[myui] refused a request from ${key}: only Home Assistant ingress (${INGRESS_PROXY}) may connect`);
+  }
+  return false;
+}
+
 type Socket = ServerWebSocket<{ user: User }>;
 
 const server = Bun.serve<{ user: User }>({
   port: PORT,
+  hostname: "0.0.0.0",
   async fetch(req, srv) {
-    if (UNDER_SUPERVISOR && srv.requestIP(req)?.address !== INGRESS_PROXY) {
+    if (UNDER_SUPERVISOR && !fromIngress(srv.requestIP(req)?.address)) {
       return new Response("Forbidden", { status: 403 });
     }
     const url = new URL(req.url);
