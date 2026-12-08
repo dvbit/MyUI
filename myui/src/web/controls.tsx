@@ -11,16 +11,16 @@ import { formatNumber, t } from "./i18n";
 import { call, home } from "./store";
 
 /** Attributes every control carries, for the design layer to style. */
-const look = (item: ViewItem) => ({
+export const look = (item: ViewItem) => ({
   "data-framed": item.framed ? "" : undefined,
   "data-variant": item.variant,
   "data-domain": domainOf(item.id),
 });
 
-const nameOf = (e: Entity | undefined, id: string) =>
+export const nameOf = (e: Entity | undefined, id: string) =>
   (e?.attributes.friendly_name as string | undefined) ?? id.split(".")[1]!.replaceAll("_", " ");
 
-const isUnavailable = (e: Entity | undefined) => !e || e.state === "unavailable" || e.state === "unknown";
+export const isUnavailable = (e: Entity | undefined) => !e || e.state === "unavailable" || e.state === "unknown";
 
 function toggleIcon(id: string, on: boolean) {
   switch (domainOf(id)) {
@@ -57,62 +57,6 @@ export function ToggleControl(props: { item: ViewItem }) {
         <span class="item-detail">{detail()}</span>
       </span>
     </button>
-  );
-}
-
-/** Thermostats: current reading, target with a stepper. Taps are combined before sending. */
-export function ClimateControl(props: { item: ViewItem }) {
-  const e = () => home.entities[props.item.id];
-  const attr = <T,>(k: string) => e()?.attributes[k] as T | undefined;
-  const [draft, setDraft] = createSignal<number | null>(null);
-  const target = () => draft() ?? attr<number>("temperature");
-  const step = () => attr<number>("target_temp_step") ?? 0.5;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
-
-  const nudge = (dir: 1 | -1) => {
-    const cur = target();
-    if (cur === undefined) return;
-    const min = attr<number>("min_temp") ?? 7;
-    const max = attr<number>("max_temp") ?? 35;
-    const next = Math.min(max, Math.max(min, Math.round((cur + dir * step()) / step()) * step()));
-    setDraft(next);
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      call(props.item.id, "set_temperature", { temperature: next }, { attributes: { temperature: next } });
-      setDraft(null);
-    }, 600);
-  };
-
-  const action = () => {
-    const a = attr<string>("hvac_action");
-    if (a === "heating") return t("heating");
-    if (a === "cooling") return t("cooling");
-    if (e()?.state === "off") return t("off");
-    return t("idle");
-  };
-  const active = () => ["heating", "cooling"].includes(attr<string>("hvac_action") ?? "");
-
-  return (
-    <div class="item item-wide" {...look(props.item)} data-on={active() ? "" : undefined}>
-      <span class="item-key"><Icon path={icons.climate} /></span>
-      <span class="item-text">
-        <span class="item-name">{nameOf(e(), props.item.id)}</span>
-        <span class="item-detail">{isUnavailable(e()) ? t("unavailable") : action()}</span>
-      </span>
-      <span class="item-value">
-        {formatNumber(attr<number>("current_temperature") ?? NaN)}°
-      </span>
-      <div class="stepper" role="group" aria-label={t("target")}>
-        <button type="button" class="step" aria-label={t("lower")} onClick={() => nudge(-1)} disabled={isUnavailable(e())}>
-          <Icon path={icons.minus} class="size-5" />
-        </button>
-        <span class="step-value">{target() === undefined ? "–" : `${formatNumber(target()!)}°`}</span>
-        <button type="button" class="step" aria-label={t("raise")} onClick={() => nudge(1)} disabled={isUnavailable(e())}>
-          <Icon path={icons.plus} class="size-5" />
-        </button>
-      </div>
-    </div>
   );
 }
 

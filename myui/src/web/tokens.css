@@ -22,6 +22,12 @@
   --shade-dark: #a9b3c3;
   /* Thin edge on raised shapes: an extra cue where shadows are faint. */
   --edge: rgba(255, 255, 255, 0.55);
+  /* Thermostat ring, lowest to highest target. */
+  --temp-cold: #22b3a6;
+  --temp-cool: #3a6fe0;
+  --temp-mid: #7a4fd6;
+  --temp-warm: #d8453b;
+  --temp-hot: #f0893a;
 
   --soft-distance: 6px;
   --soft-blur: 14px;
