@@ -1,0 +1,59 @@
+# MyUI tabs. Copy to the add-on's config folder as tabs.yaml
+# (/addon_configs/<id>_myui/tabs.yaml, e.g. with the File editor or Samba add-on).
+# Saved changes show up on every open screen within a second.
+#
+# A tab is focused on one aspect of the home. Each screen only receives the
+# entities of the tab it is showing.
+#
+# Picking entities, in a section:
+#   entities: [light.kitchen, {entity: climate.living, framed: true}]   listed, in this order
+#   include:  [{area: Cucina}, {label: Notte, domain: lock}]             any of these rules
+#   exclude:  [{device_class: battery}]
+# A rule's fields must all match (area, label, domain, device_class, entity);
+# a list inside a field means "any of". Areas and labels by id or by name.
+#
+# Design hints, read by the style (no effect on what is sent):
+#   layout: row | grid | hero | …    framed: true (draw a frame; default is none)
+#   variant on an item: any word the style knows, e.g. hero, compact
+
+tabs:
+  - id: living
+    area: living_room           # a room tab: everything placed in that area
+    icon: room
+
+  - id: kitchen
+    title: { it: Cucina, en: Kitchen }
+    icon: room
+    sections:
+      - entities:
+          - { entity: light.kitchen, variant: hero }
+          - switch.coffee
+      - title: { it: Sensori, en: Sensors }
+        include: [{ area: kitchen, domain: [sensor, binary_sensor] }]
+
+  - id: safety
+    title: { it: Sicurezza, en: Safety }
+    icon: safety
+    sections:
+      - title: { it: Allarme, en: Alarm }
+        framed: true
+        include: [{ domain: alarm_control_panel }]
+      - title: { it: Porte e finestre, en: Doors and windows }
+        include:
+          - { domain: lock }
+          - { domain: binary_sensor, device_class: [door, window, garage_door] }
+      - title: { it: Presenza, en: Presence }
+        include: [{ domain: binary_sensor, device_class: [motion, occupancy] }]
+
+  - id: comfort
+    title: Comfort
+    icon: comfort
+    sections:
+      - entities: [{ entity: climate.living_room, framed: true }]
+      - include: [{ domain: sensor, device_class: [temperature, humidity] }]
+
+  - id: night
+    title: { it: Notte, en: Night }
+    icon: night
+    sections:
+      - include: [{ label: Notte }]

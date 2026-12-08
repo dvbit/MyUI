@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0
+
+- Tabs replace room cards: each tab is focused on one aspect (a room, safety, comfort…), and
+  controls flow together without card borders unless a tab asks for a frame.
+- Each screen receives only the entities of the tab it shows, with only the attributes it uses.
+  Switching tab swaps the subscription; a tab seen before paints at once from memory.
+- A screen may only control entities shown on its current tab.
+- Optional `tabs.yaml` in the add-on config folder: pick entities by name, area, label, domain or
+  device class. Default tabs: one per area, Safety and Comfort.
+- Optional `theme.css` in the same folder overrides the design tokens without rebuilding.
+- Locks, covers and alarm panels are shown (read-only for now).
+
 ## 0.1.1
 
 - Fix: opening MyUI showed "Forbidden" when the ingress proxy reached the add-on over a

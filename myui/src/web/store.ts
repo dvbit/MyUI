@@ -6,26 +6,31 @@
 import { batch, createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { domainOf, type Entity } from "../shared/entities";
-import type { Area, ClientMessage, User } from "../shared/protocol";
+import type { ClientMessage, User } from "../shared/protocol";
+import type { TabSummary, TabView } from "../shared/tabs";
 import type { FromWorker, ToWorker } from "./live.worker";
 import LiveWorker from "./live.worker?worker";
 
 interface HomeState {
+  /** The first view has arrived. */
   ready: boolean;
+  tabs: TabSummary[];
+  /** The tab this screen shows. */
+  tab: string | null;
+  /** Its layout; null until the server (or the cache) has it. */
+  view: TabView | null;
+  /** Entities of the shown tab only. */
   entities: Record<string, Entity>;
-  areas: Area[];
-  entityAreas: Record<string, string>;
-  excluded: Record<string, true>;
   user: User | null;
   haLanguage: string | null;
 }
 
 const [home, setHome] = createStore<HomeState>({
   ready: false,
+  tabs: [],
+  tab: null,
+  view: null,
   entities: {},
-  areas: [],
-  entityAreas: {},
-  excluded: {},
   user: null,
   haLanguage: null,
 });
@@ -35,10 +40,18 @@ const [socketOpen, setSocketOpen] = createSignal(false);
 const [haConnected, setHaConnected] = createSignal(false);
 export const online = () => socketOpen() && haConnected();
 
-/** Last state the server confirmed, for rolling back optimistic changes. */
-const truth = new Map<string, Entity>();
+/**
+ * Last confirmed state of every tab seen on this screen. A tab seen before
+ * paints at once from here while the server sends the fresh picture; it is
+ * also the truth optimistic changes roll back to.
+ */
+const cache = new Map<string, { view: TabView; truth: Map<string, Entity> }>();
+const truthOf = (id: string) => (home.tab ? cache.get(home.tab)?.truth.get(id) : undefined);
 /** Entities showing an optimistic change, with the timer that undoes it. */
 const optimistic = new Map<string, ReturnType<typeof setTimeout>>();
+
+const TAB_KEY = "myui.tab";
+const savedTab = () => (typeof localStorage !== "undefined" ? localStorage.getItem(TAB_KEY) : null);
 
 const worker = new LiveWorker();
 const post = (m: ToWorker) => worker.postMessage(m);
@@ -59,6 +72,35 @@ function applyQueued() {
   });
 }
 
+function showCached(tab: string) {
+  const c = cache.get(tab);
+  if (!c) {
+    setHome({ view: null });
+    setHome("entities", reconcile({}));
+    return;
+  }
+  setHome("view", reconcile(c.view));
+  setHome("entities", reconcile(Object.fromEntries(c.truth)));
+}
+
+/** Shows a tab: from the cache at once if seen before, then live from the server. */
+export function selectTab(tab: string) {
+  if (tab === home.tab) return;
+  for (const id of [...optimistic.keys()]) clearOptimistic(id);
+  setHome({ tab });
+  localStorage.setItem(TAB_KEY, tab);
+  showCached(tab);
+  open(tab);
+}
+
+/** Last tab asked of the worker, which repeats it to the server after a reconnect. */
+let opened: string | null = null;
+function open(tab: string) {
+  if (tab === opened) return;
+  opened = tab;
+  post({ t: "open", tab });
+}
+
 function apply(m: FromWorker) {
   switch (m.t) {
     case "socket":
@@ -67,47 +109,64 @@ function apply(m: FromWorker) {
     case "ha":
       setHaConnected(m.connected);
       return;
-    case "hello": {
-      truth.clear();
-      const entities: Record<string, Entity> = {};
-      for (const e of m.entities) {
-        truth.set(e.entity_id, e);
-        entities[e.entity_id] = e;
+    case "hello":
+      setHome({ user: m.user, haLanguage: m.haLanguage });
+      applyTabs(m.tabs);
+      return;
+    case "tabs":
+      applyTabs(m.tabs);
+      return;
+    case "view": {
+      const truth = new Map(m.entities.map((e) => [e.entity_id, e]));
+      cache.set(m.view.id, { view: m.view, truth });
+      if (home.tab !== m.view.id) {
+        // A late answer for a tab the person already left: keep it cached only.
+        if (home.tabs.some((t) => t.id === home.tab)) return;
+        // Otherwise the server moved this screen because its tab was removed.
+        opened = m.view.id;
+        setHome({ tab: m.view.id });
+        localStorage.setItem(TAB_KEY, m.view.id);
       }
-      setHome("entities", reconcile(entities));
-      setHome({
-        ready: true,
-        user: m.user,
-        haLanguage: m.haLanguage,
-        areas: m.areas,
-        entityAreas: m.entityAreas,
-        excluded: Object.fromEntries(m.excluded.map((id) => [id, true as const])),
-      });
+      for (const id of [...optimistic.keys()]) clearOptimistic(id);
+      setHome("view", reconcile(m.view));
+      setHome("entities", reconcile(Object.fromEntries(truth)));
+      setHome({ ready: true });
       return;
     }
-    case "patch":
+    case "patch": {
+      const truth = cache.get(m.tab)?.truth;
+      for (const e of m.upsert) truth?.set(e.entity_id, e);
+      for (const id of m.remove) truth?.delete(id);
+      if (m.tab !== home.tab) return; // late patch for a tab just left
       for (const e of m.upsert) {
-        truth.set(e.entity_id, e);
         clearOptimistic(e.entity_id);
         setHome("entities", e.entity_id, reconcile(e));
       }
-      for (const id of m.remove) {
-        truth.delete(id);
-        setHome("entities", id, undefined!);
-      }
+      for (const id of m.remove) setHome("entities", id, undefined!);
       return;
-    case "areas":
-      setHome({
-        areas: m.areas,
-        entityAreas: m.entityAreas,
-        excluded: Object.fromEntries(m.excluded.map((id) => [id, true as const])),
-      });
-      return;
+    }
     case "result":
       pendingCalls.get(m.id)?.(m.ok, m.error);
       pendingCalls.delete(m.id);
       return;
   }
+}
+
+function applyTabs(tabs: TabSummary[]) {
+  setHome("tabs", reconcile(tabs));
+  for (const id of cache.keys()) if (!tabs.some((t) => t.id === id)) cache.delete(id);
+  // Keep this screen's tab when it still exists; else the saved one, else the first.
+  const want = [home.tab, savedTab()].find((id) => id && tabs.some((t) => t.id === id)) ?? tabs[0]?.id ?? null;
+  if (want === null) {
+    // No tabs at all (no areas, no file): show the empty state.
+    setHome({ tab: null, view: null, ready: true });
+    return;
+  }
+  if (want !== home.tab) {
+    setHome({ tab: want });
+    showCached(want);
+  }
+  open(want);
 }
 
 export function startLive() {
@@ -124,7 +183,7 @@ function clearOptimistic(id: string) {
 
 function rollback(id: string) {
   clearOptimistic(id);
-  const real = truth.get(id);
+  const real = truthOf(id);
   if (real) setHome("entities", id, reconcile(real));
 }
 

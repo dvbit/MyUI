@@ -9,6 +9,6 @@ export default defineConfig({
   plugins: [solid(), tailwindcss()],
   build: { outDir: "../../dist/web", emptyOutDir: true, target: "es2022" },
   server: {
-    proxy: { "/api": { target: "http://localhost:8099", ws: true } },
+    proxy: { "/api": { target: "http://localhost:8099", ws: true }, "/theme.css": "http://localhost:8099" },
   },
 });

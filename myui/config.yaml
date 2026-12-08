@@ -1,5 +1,5 @@
 name: MyUI
-version: "0.1.1"
+version: "0.2.0"
 slug: myui
 description: A fast, sleek dashboard for Home Assistant
 url: https://github.com/dvbit/MyUI
@@ -12,3 +12,8 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:view-dashboard-variant
 panel_title: MyUI
+# The add-on's own folder (/addon_configs/<id>_myui on the host, /config inside):
+# tabs.yaml and theme.css live there.
+map:
+  - type: addon_config
+    read_only: true

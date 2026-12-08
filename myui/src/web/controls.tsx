@@ -1,8 +1,21 @@
+/**
+ * Controls and readings. Borderless by default: they sit on the tab's surface
+ * and flow together. A frame is drawn only when the tab asks (`framed`).
+ * Neutral placeholders until the Claude Design sketch defines the look.
+ */
 import { createSignal, onCleanup, Show } from "solid-js";
 import { domainOf, type Entity } from "../shared/entities";
+import type { ViewItem } from "../shared/tabs";
 import { Icon, icons } from "./icons";
 import { formatNumber, t } from "./i18n";
 import { call, home } from "./store";
+
+/** Attributes every control carries, for the design layer to style. */
+const look = (item: ViewItem) => ({
+  "data-framed": item.framed ? "" : undefined,
+  "data-variant": item.variant,
+  "data-domain": domainOf(item.id),
+});
 
 const nameOf = (e: Entity | undefined, id: string) =>
   (e?.attributes.friendly_name as string | undefined) ?? id.split(".")[1]!.replaceAll("_", " ");
@@ -19,8 +32,8 @@ function toggleIcon(id: string, on: boolean) {
 }
 
 /** Lights, switches, fans, input booleans: tap to toggle. */
-export function ToggleTile(props: { id: string }) {
-  const e = () => home.entities[props.id];
+export function ToggleControl(props: { item: ViewItem }) {
+  const e = () => home.entities[props.item.id];
   const on = () => e()?.state === "on";
   const detail = () => {
     if (isUnavailable(e())) return t("unavailable");
@@ -31,24 +44,25 @@ export function ToggleTile(props: { id: string }) {
   return (
     <button
       type="button"
-      class="tile"
+      class="item"
+      {...look(props.item)}
       data-on={on() ? "" : undefined}
       disabled={isUnavailable(e())}
       aria-pressed={on()}
-      onClick={() => call(props.id, on() ? "turn_off" : "turn_on", undefined, { state: on() ? "off" : "on" })}
+      onClick={() => call(props.item.id, on() ? "turn_off" : "turn_on", undefined, { state: on() ? "off" : "on" })}
     >
-      <span class="tile-key"><Icon path={toggleIcon(props.id, on())} /></span>
-      <span class="tile-text">
-        <span class="tile-name">{nameOf(e(), props.id)}</span>
-        <span class="tile-detail">{detail()}</span>
+      <span class="item-key"><Icon path={toggleIcon(props.item.id, on())} /></span>
+      <span class="item-text">
+        <span class="item-name">{nameOf(e(), props.item.id)}</span>
+        <span class="item-detail">{detail()}</span>
       </span>
     </button>
   );
 }
 
 /** Thermostats: current reading, target with a stepper. Taps are combined before sending. */
-export function ClimateTile(props: { id: string }) {
-  const e = () => home.entities[props.id];
+export function ClimateControl(props: { item: ViewItem }) {
+  const e = () => home.entities[props.item.id];
   const attr = <T,>(k: string) => e()?.attributes[k] as T | undefined;
   const [draft, setDraft] = createSignal<number | null>(null);
   const target = () => draft() ?? attr<number>("temperature");
@@ -65,7 +79,7 @@ export function ClimateTile(props: { id: string }) {
     setDraft(next);
     clearTimeout(timer);
     timer = setTimeout(() => {
-      call(props.id, "set_temperature", { temperature: next }, { attributes: { temperature: next } });
+      call(props.item.id, "set_temperature", { temperature: next }, { attributes: { temperature: next } });
       setDraft(null);
     }, 600);
   };
@@ -80,13 +94,13 @@ export function ClimateTile(props: { id: string }) {
   const active = () => ["heating", "cooling"].includes(attr<string>("hvac_action") ?? "");
 
   return (
-    <div class="tile tile-wide" data-on={active() ? "" : undefined}>
-      <span class="tile-key"><Icon path={icons.climate} /></span>
-      <span class="tile-text">
-        <span class="tile-name">{nameOf(e(), props.id)}</span>
-        <span class="tile-detail">{isUnavailable(e()) ? t("unavailable") : action()}</span>
+    <div class="item item-wide" {...look(props.item)} data-on={active() ? "" : undefined}>
+      <span class="item-key"><Icon path={icons.climate} /></span>
+      <span class="item-text">
+        <span class="item-name">{nameOf(e(), props.item.id)}</span>
+        <span class="item-detail">{isUnavailable(e()) ? t("unavailable") : action()}</span>
       </span>
-      <span class="tile-value">
+      <span class="item-value">
         {formatNumber(attr<number>("current_temperature") ?? NaN)}°
       </span>
       <div class="stepper" role="group" aria-label={t("target")}>
@@ -111,16 +125,18 @@ function sensorIcon(e: Entity | undefined) {
   if (dc === "humidity") return icons.humidity;
   if (dc === "power" || dc === "energy") return icons.flash;
   if (dc && OPENING.has(dc)) return e?.state === "on" ? icons.doorOpen : icons.doorClosed;
+  if (dc && PRESENCE.has(dc)) return icons.motion;
+  if (dc === "smoke" || dc === "gas" || dc === "carbon_monoxide") return icons.smoke;
   return icons.gauge;
 }
 
 /** Sensors and binary sensors: one reading, updated in place. */
-export function SensorTile(props: { id: string }) {
-  const e = () => home.entities[props.id];
+export function SensorReading(props: { item: ViewItem }) {
+  const e = () => home.entities[props.item.id];
   const value = () => {
     const ent = e();
     if (isUnavailable(ent)) return t("unavailable");
-    if (domainOf(props.id) === "binary_sensor") {
+    if (domainOf(props.item.id) === "binary_sensor") {
       const dc = ent!.attributes.device_class as string | undefined;
       const on = ent!.state === "on";
       if (dc && OPENING.has(dc)) return on ? t("open") : t("closed");
@@ -132,40 +148,75 @@ export function SensorTile(props: { id: string }) {
     const text = Number.isFinite(n) ? formatNumber(n) : ent!.state;
     return unit ? `${text} ${unit}` : text;
   };
-  const alert = () => domainOf(props.id) === "binary_sensor" && e()?.state === "on";
+  const alert = () => domainOf(props.item.id) === "binary_sensor" && e()?.state === "on";
   return (
-    <div class="tile" data-on={alert() ? "" : undefined}>
-      <span class="tile-key"><Icon path={sensorIcon(e())} /></span>
-      <span class="tile-text">
-        <span class="tile-name">{nameOf(e(), props.id)}</span>
-        <span class="tile-reading">{value()}</span>
+    <div class="item" {...look(props.item)} data-on={alert() ? "" : undefined}>
+      <span class="item-key"><Icon path={sensorIcon(e())} /></span>
+      <span class="item-text">
+        <span class="item-name">{nameOf(e(), props.item.id)}</span>
+        <span class="item-reading">{value()}</span>
       </span>
     </div>
   );
 }
 
 /** Scenes and scripts: tap to run, with a short confirmation. */
-export function SceneTile(props: { id: string }) {
-  const e = () => home.entities[props.id];
+export function ActionControl(props: { item: ViewItem }) {
+  const e = () => home.entities[props.item.id];
   const [done, setDone] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(timer));
   return (
     <button
       type="button"
-      class="chip-action"
+      class="action"
+      {...look(props.item)}
       data-on={done() ? "" : undefined}
       disabled={isUnavailable(e()) && e()?.state !== "unknown"}
       onClick={() => {
-        call(props.id, "turn_on");
+        call(props.item.id, "turn_on");
         setDone(true);
         clearTimeout(timer);
         timer = setTimeout(() => setDone(false), 1200);
       }}
     >
-      <Icon path={done() ? icons.check : domainOf(props.id) === "script" ? icons.play : icons.scene} class="size-5" />
-      <span>{nameOf(e(), props.id)}</span>
+      <Icon path={done() ? icons.check : domainOf(props.item.id) === "script" ? icons.play : icons.scene} class="size-5" />
+      <span>{nameOf(e(), props.item.id)}</span>
       <Show when={done()}><span class="sr-only">{t("done")}</span></Show>
     </button>
+  );
+}
+
+const STATE_TEXT: Record<string, "locked" | "unlocked" | "open" | "closed" | "armed" | "disarmed" | "triggered" | "opening" | "closing"> = {
+  locked: "locked", unlocked: "unlocked", open: "open", closed: "closed", opening: "opening", closing: "closing",
+  armed_home: "armed", armed_away: "armed", armed_night: "armed", armed_vacation: "armed", disarmed: "disarmed",
+  triggered: "triggered",
+};
+
+/** Locks, covers, alarm panels: shown read-only for now (their services are not enabled yet). */
+export function StateReading(props: { item: ViewItem }) {
+  const e = () => home.entities[props.item.id];
+  const value = () => {
+    const ent = e();
+    if (isUnavailable(ent)) return t("unavailable");
+    const key = STATE_TEXT[ent!.state];
+    return key ? t(key) : ent!.state;
+  };
+  const alert = () => ["unlocked", "open", "triggered"].includes(e()?.state ?? "");
+  const icon = () => {
+    switch (domainOf(props.item.id)) {
+      case "lock": return e()?.state === "locked" ? icons.lock : icons.lockOpen;
+      case "alarm_control_panel": return icons.shield;
+      default: return e()?.state === "open" ? icons.doorOpen : icons.doorClosed;
+    }
+  };
+  return (
+    <div class="item" {...look(props.item)} data-on={alert() ? "" : undefined}>
+      <span class="item-key"><Icon path={icon()} /></span>
+      <span class="item-text">
+        <span class="item-name">{nameOf(e(), props.item.id)}</span>
+        <span class="item-reading">{value()}</span>
+      </span>
+    </div>
   );
 }

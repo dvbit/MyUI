@@ -4,21 +4,25 @@
  * frame (16 ms) are folded together and sent as a single patch.
  */
 import { type Changes, type EntitiesMessage, type Entity, foldMessage } from "../shared/entities";
-import type { Area, ServerMessage } from "../shared/protocol";
 import type { Registries } from "./source";
+
+/** What the hub tells the screens layer. Patches carry full rows; views trim and filter them. */
+export type HubEvent =
+  /** `structural`: entities appeared, vanished or changed class, so tabs may pick differently. */
+  | { t: "patch"; upsert: Entity[]; remove: string[]; structural: boolean }
+  | { t: "registries" }
+  | { t: "ha"; connected: boolean };
 
 export const FLUSH_MS = 16;
 
 export class Hub {
   readonly entities = new Map<string, Entity>();
-  areas: Area[] = [];
-  entityAreas: Record<string, string> = {};
-  excluded: string[] = [];
+  registries: Registries = { areas: [], labels: [], entityAreas: {}, entityLabels: {}, excluded: [] };
   connected = false;
   private pending: Changes = new Map();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private broadcast: (msg: ServerMessage) => void) {}
+  constructor(private broadcast: (event: HubEvent) => void) {}
 
   ingest(msg: EntitiesMessage, full: boolean) {
     if (full) {
@@ -35,10 +39,8 @@ export class Hub {
   }
 
   setRegistries(r: Registries) {
-    this.areas = r.areas;
-    this.entityAreas = r.entityAreas;
-    this.excluded = r.excluded;
-    this.broadcast({ t: "areas", ...r });
+    this.registries = r;
+    this.broadcast({ t: "registries" });
   }
 
   setConnected(connected: boolean) {
@@ -52,10 +54,12 @@ export class Hub {
     if (this.pending.size === 0) return;
     const upsert: Entity[] = [];
     const remove: string[] = [];
+    let structural = false;
     for (const [id, row] of this.pending) {
       if (row) {
         const prev = this.entities.get(id);
         if (prev && (prev === row || sameEntity(prev, row))) continue;
+        if (!prev || prev.attributes.device_class !== row.attributes.device_class) structural = true;
         this.entities.set(id, row);
         upsert.push(row);
       } else if (this.entities.delete(id)) {
@@ -63,7 +67,8 @@ export class Hub {
       }
     }
     this.pending = new Map();
-    if (upsert.length || remove.length) this.broadcast({ t: "patch", upsert, remove });
+    if (remove.length) structural = true;
+    if (upsert.length || remove.length) this.broadcast({ t: "patch", upsert, remove, structural });
   }
 }
 

@@ -27,6 +27,12 @@ function initial(): Record<string, CompressedState> {
     "sensor.living_room_humidity": e("48", { friendly_name: "Humidity", unit_of_measurement: "%", device_class: "humidity" }),
     "sensor.power": e("412", { friendly_name: "House power", unit_of_measurement: "W", device_class: "power" }),
     "binary_sensor.front_door": e("off", { friendly_name: "Front door", device_class: "door" }),
+    "binary_sensor.kitchen_window": e("on", { friendly_name: "Kitchen window", device_class: "window" }),
+    "binary_sensor.hall_motion": e("off", { friendly_name: "Hall motion", device_class: "motion" }),
+    "binary_sensor.kitchen_smoke": e("off", { friendly_name: "Smoke detector", device_class: "smoke" }),
+    "lock.front_door": e("locked", { friendly_name: "Front door lock" }),
+    "alarm_control_panel.home": e("armed_home", { friendly_name: "Alarm" }),
+    "sensor.bedroom_temperature": e("18.9", { friendly_name: "Temperature", unit_of_measurement: "°C", device_class: "temperature" }),
     "scene.movie": e("2026-12-07T20:00:00+00:00", { friendly_name: "Movie night" }),
     "scene.good_night": e("2026-12-07T23:00:00+00:00", { friendly_name: "Good night" }),
     "script.all_off": e("off", { friendly_name: "All off" }),
@@ -37,7 +43,14 @@ const ENTITY_AREAS: Record<string, string> = {
   "light.living_room": "living_room", "climate.living_room": "living_room",
   "sensor.living_room_temperature": "living_room", "sensor.living_room_humidity": "living_room",
   "light.kitchen": "kitchen", "switch.coffee": "kitchen",
-  "light.bedroom": "bedroom", "fan.bedroom": "bedroom",
+  "light.bedroom": "bedroom", "fan.bedroom": "bedroom", "sensor.bedroom_temperature": "bedroom",
+  "binary_sensor.kitchen_window": "kitchen", "binary_sensor.kitchen_smoke": "kitchen",
+  "scene.movie": "living_room",
+};
+
+const LABELS = [{ label_id: "night", name: "Notte" }];
+const ENTITY_LABELS: Record<string, string[]> = {
+  "light.bedroom": ["night"], "lock.front_door": ["night"], "scene.good_night": ["night"], "alarm_control_panel.home": ["night"],
 };
 
 export class DemoSource implements Source {
@@ -53,7 +66,7 @@ export class DemoSource implements Source {
 
   start() {
     this.entitiesCb({ a: this.states }, true);
-    this.registriesCb({ areas: AREAS, entityAreas: ENTITY_AREAS, excluded: [] });
+    this.registriesCb({ areas: AREAS, labels: LABELS, entityAreas: ENTITY_AREAS, entityLabels: ENTITY_LABELS, excluded: [] });
     this.connectionCb(true);
     // A drifting power reading, so the live path is visible.
     setInterval(() => {

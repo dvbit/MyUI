@@ -4,7 +4,7 @@
  * services, and reconnects with backoff.
  */
 import type { EntitiesMessage } from "../shared/entities";
-import type { Area } from "../shared/protocol";
+import type { Area, Label } from "../shared/tabs";
 import type { Registries, Source } from "./source";
 
 interface RegistryEntry {
@@ -14,6 +14,7 @@ interface RegistryEntry {
   hidden_by: string | null;
   disabled_by: string | null;
   entity_category: string | null;
+  labels?: string[];
 }
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
@@ -112,7 +113,7 @@ export class HaSource implements Source {
         this.entitiesCb(event as EntitiesMessage, first);
         first = false;
       });
-      for (const type of ["area_registry_updated", "entity_registry_updated", "device_registry_updated"]) {
+      for (const type of ["area_registry_updated", "entity_registry_updated", "device_registry_updated", "label_registry_updated"]) {
         await this.subscribe({ type: "subscribe_events", event_type: type }, () => this.scheduleRegistries());
       }
       await this.loadRegistries();
@@ -133,20 +134,32 @@ export class HaSource implements Source {
   }
 
   private async loadRegistries() {
-    const [areas, entities, devices] = (await Promise.all([
+    const [areas, entities, devices, labels] = (await Promise.all([
       this.send({ type: "config/area_registry/list" }),
       this.send({ type: "config/entity_registry/list" }),
       this.send({ type: "config/device_registry/list" }),
-    ])) as [Area[], RegistryEntry[], { id: string; area_id: string | null }[]];
-    const deviceArea = new Map(devices.map((d) => [d.id, d.area_id]));
+      // Labels arrived in HA 2024.4; older cores simply have none.
+      this.send({ type: "config/label_registry/list" }).catch(() => []),
+    ])) as [Area[], RegistryEntry[], { id: string; area_id: string | null; labels?: string[] }[], Label[]];
+    const deviceById = new Map(devices.map((d) => [d.id, d]));
     const entityAreas: Record<string, string> = {};
+    const entityLabels: Record<string, string[]> = {};
     const excluded: string[] = [];
     for (const e of entities) {
       if (e.hidden_by || e.disabled_by || e.entity_category) excluded.push(e.entity_id);
-      const area = e.area_id ?? (e.device_id ? deviceArea.get(e.device_id) : null);
+      const device = e.device_id ? deviceById.get(e.device_id) : undefined;
+      const area = e.area_id ?? device?.area_id;
       if (area) entityAreas[e.entity_id] = area;
+      const own = [...(e.labels ?? []), ...(device?.labels ?? [])];
+      if (own.length) entityLabels[e.entity_id] = [...new Set(own)];
     }
-    this.registriesCb({ areas: areas.map((a) => ({ area_id: a.area_id, name: a.name })), entityAreas, excluded });
+    this.registriesCb({
+      areas: areas.map((a) => ({ area_id: a.area_id, name: a.name })),
+      labels: labels.map((l) => ({ label_id: l.label_id, name: l.name })),
+      entityAreas,
+      entityLabels,
+      excluded,
+    });
   }
 
   private send(cmd: Record<string, unknown>): Promise<unknown> {
