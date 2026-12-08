@@ -10,78 +10,99 @@ body {
 }
 
 .app { max-width: 1100px; margin: 0 auto; padding-bottom: env(safe-area-inset-bottom); }
-.pad { padding: 0 16px 24px; }
 .muted { color: var(--ink-muted); }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 16px 8px; }
-.title { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
-.lang {
-  min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
-  background: transparent; color: var(--ink-muted); font: inherit; font-size: 14px; cursor: pointer;
+/* Shared soft shapes. */
+.lang, .tab[aria-current], .action, button.item, .step, .section[data-framed], .item[data-framed] {
+  background: var(--bg); box-shadow: var(--raised-small); border: 1px solid var(--edge);
 }
 
-.banner { margin: 8px 16px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 20px 12px; }
+.title { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+.lang {
+  min-height: 44px; padding: 0 16px; border-radius: 999px;
+  color: var(--ink-muted); font: inherit; font-size: 14px; cursor: pointer;
+}
+.lang:active { box-shadow: var(--pressed-small); }
+
+.banner { margin: 8px 20px; padding: 10px 14px; border-radius: var(--radius-small); box-shadow: var(--pressed-small); font-size: 14px; }
 .banner-error { color: var(--danger); }
 
-/* Tab bar: placeholder position (top strip) until the sketch says otherwise. */
-.tabbar { display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px; scrollbar-width: none; }
+/* Tab bar: a recessed track; the current tab rises out of it. */
+.tabbar {
+  display: flex; gap: 6px; overflow-x: auto; margin: 8px 20px; padding: 6px; border-radius: 999px;
+  box-shadow: var(--pressed); scrollbar-width: none;
+}
 .tabbar::-webkit-scrollbar { display: none; }
 .tab {
   flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
-  border-radius: 999px; border: 0; background: transparent; color: var(--ink-muted);
+  border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--ink-muted);
   font: inherit; font-size: 15px; cursor: pointer;
-  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
+  transition: box-shadow var(--duration) var(--ease), color var(--duration) var(--ease);
 }
-.tab[aria-current] { background: var(--ink); color: var(--bg); }
+.tab[aria-current] { color: var(--ink); font-weight: 600; }
+.tab[aria-current] svg { color: var(--accent); }
 
 /* A tab is one continuous surface: sections flow on it with space, not borders. */
-.tab-surface { display: flex; flex-direction: column; gap: var(--gap-section); padding: 16px 16px 32px; }
-.section-title { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.tab-surface { display: flex; flex-direction: column; gap: var(--gap-section); padding: 20px 20px 40px; }
+.section-title { margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--ink-muted); letter-spacing: 0.02em; }
 .section-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--item-min), 1fr)); gap: var(--gap-item); }
-.section[data-layout="row"] .section-items { display: flex; flex-wrap: wrap; gap: 8px; }
-.section[data-framed] { padding: 14px; border-radius: var(--radius); background: var(--frame-bg); border: 1px solid var(--frame-line); }
+.section[data-layout="row"] .section-items { display: flex; flex-wrap: wrap; gap: 14px; }
+.section[data-framed] { padding: 18px; border-radius: var(--radius); box-shadow: var(--raised); }
 
-/* Items: no border, no background. Only `framed` draws one. */
+/*
+ * Items. Readings lie flat on the surface; controls (buttons) are raised and
+ * sink in when on or pressed. A frame is only drawn when the tab asks.
+ */
 .item {
-  position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0;
-  border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit;
-  content-visibility: auto; contain-intrinsic-size: auto 64px;
-  transition: transform var(--duration) var(--ease);
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 4px;
+  border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink);
+  text-align: left; font: inherit;
+  content-visibility: auto; contain-intrinsic-size: auto 72px;
+  transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease);
 }
-.item[data-framed] { padding: 12px 14px; border-radius: var(--radius); background: var(--frame-bg); border: 1px solid var(--frame-line); }
-button.item { cursor: pointer; }
-button.item:active { transform: scale(0.97); }
-.item:disabled { opacity: 0.55; cursor: default; }
+button.item { padding: 12px 14px; cursor: pointer; }
+button.item[data-on], button.item:active { box-shadow: var(--pressed); }
+button.item:active { transform: scale(0.985); }
+.item[data-framed] { padding: 14px 16px; box-shadow: var(--raised); }
+.item:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
 .item-wide { grid-column: 1 / -1; flex-wrap: wrap; }
 
+/* The icon well: recessed, the icon lights up in the accent when on or alerting. */
 .item-key {
-  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
-  background: var(--surface-2); color: var(--ink-muted);
-  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 999px;
+  box-shadow: var(--pressed-small); color: var(--ink-muted);
+  transition: color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
 }
-.item[data-on] .item-key { background: var(--accent); color: var(--on-accent); }
+button.item .item-key { box-shadow: var(--raised-small); }
+.item[data-on] .item-key { color: var(--accent); box-shadow: var(--pressed-small); }
 
 .item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .item-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-detail { font-size: 13px; color: var(--ink-muted); }
+.item[data-on] .item-detail { color: var(--accent); font-weight: 500; }
 .item-reading { font-size: 20px; font-weight: 300; letter-spacing: -0.01em; }
+div.item[data-on] .item-reading { color: var(--accent); font-weight: 400; }
 .item-value { font-size: 34px; font-weight: 300; letter-spacing: -0.02em; }
 
 .action {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
-  border-radius: 999px; border: 0; background: var(--surface-2); color: var(--ink);
-  font: inherit; font-size: 15px; cursor: pointer;
-  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
+  flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px;
+  border-radius: 999px; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer;
+  transition: box-shadow var(--duration) var(--ease), color var(--duration) var(--ease);
 }
-.action[data-on] { background: var(--accent); color: var(--on-accent); }
-.action[data-framed] { border: 1px solid var(--frame-line); }
+.action:active, .action[data-on] { box-shadow: var(--pressed-small); }
+.action[data-on] { color: var(--accent); }
 
-.stepper { display: flex; align-items: center; gap: 12px; width: 100%; padding-left: 52px; }
+.stepper { display: flex; align-items: center; gap: 16px; width: 100%; padding: 6px 0 4px 54px; }
 .step {
-  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; border: 0;
-  background: var(--surface-2); color: var(--ink); cursor: pointer;
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px;
+  color: var(--ink); cursor: pointer; transition: box-shadow var(--duration) var(--ease);
 }
-.step:active { transform: scale(0.94); }
-.step-value { font-size: 17px; font-weight: 500; min-width: 56px; text-align: center; }
+.step:active { box-shadow: var(--pressed-small); }
+.step-value {
+  font-size: 17px; font-weight: 500; min-width: 72px; padding: 10px 0; text-align: center;
+  border-radius: 999px; box-shadow: var(--pressed-small);
+}
 
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Shadows alone are not enough to see focus: a clear ring. */
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
