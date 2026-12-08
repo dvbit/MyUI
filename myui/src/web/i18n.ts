@@ -6,9 +6,6 @@
 import { createSignal } from "solid-js";
 
 const en = {
-  all: "All",
-  other: "Other",
-  scenes: "Scenes",
   on: "On",
   off: "Off",
   open: "Open",
@@ -31,14 +28,20 @@ const en = {
   loading: "Loading your home…",
   empty: "Nothing to show here yet.",
   language: "Italiano",
+  locked: "Locked",
+  unlocked: "Unlocked",
+  opening: "Opening",
+  closing: "Closing",
+  armed: "Armed",
+  disarmed: "Disarmed",
+  triggered: "Triggered",
+  tabs: "Sections of the home",
+  noTabs: "No tabs yet. Add areas in Home Assistant, or a tabs.yaml file.",
 } as const;
 
 type Key = keyof typeof en;
 
 const it: Record<Key, string> = {
-  all: "Tutto",
-  other: "Altro",
-  scenes: "Scene",
   on: "Acceso",
   off: "Spento",
   open: "Aperto",
@@ -61,7 +64,23 @@ const it: Record<Key, string> = {
   loading: "Caricamento della casa…",
   empty: "Ancora niente da mostrare qui.",
   language: "English",
+  locked: "Chiuso a chiave",
+  unlocked: "Aperto",
+  opening: "In apertura",
+  closing: "In chiusura",
+  armed: "Inserito",
+  disarmed: "Disinserito",
+  triggered: "In allarme",
+  tabs: "Sezioni della casa",
+  noTabs: "Ancora nessuna scheda. Aggiungi delle aree in Home Assistant, o un file tabs.yaml.",
 };
+
+/** A text from tabs.yaml: plain, or one per language (falls back to the other). */
+export function text(v: string | { it?: string; en?: string } | undefined): string {
+  if (v === undefined) return "";
+  if (typeof v === "string") return v;
+  return (lang() === "it" ? v.it ?? v.en : v.en ?? v.it) ?? "";
+}
 
 export type Lang = "it" | "en";
 const STORAGE_KEY = "myui.lang";

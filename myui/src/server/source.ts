@@ -1,9 +1,13 @@
 import type { EntitiesMessage } from "../shared/entities";
-import type { Area } from "../shared/protocol";
+import type { Area, Label } from "../shared/tabs";
 
 export interface Registries {
   areas: Area[];
+  labels: Label[];
   entityAreas: Record<string, string>;
+  /** entity_id -> label ids, its own and its device's. */
+  entityLabels: Record<string, string[]>;
+  /** Hidden, disabled, config and diagnostic entities: never picked by a selector. */
   excluded: string[];
 }
 

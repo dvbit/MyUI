@@ -1,0 +1,52 @@
+/*
+ * Design tokens. Placeholder values, neutral on purpose: the Claude Design
+ * style replaces them. Two ways to apply a style:
+ *   - edit this file (built into the app), or
+ *   - drop a theme.css with the same variables in the add-on's config folder;
+ *     it loads after this file and wins, without rebuilding.
+ * Components only ever read these variables.
+ */
+:root {
+  --bg: #f2f2f0;
+  --surface: #ffffff;
+  --surface-2: #e8e8e5;
+  --line: #dcdcd8;
+  --ink: #18181a;
+  --ink-muted: #5c5c60;
+  --accent: #d4480f;
+  --on-accent: #ffffff;
+  --danger: #b3261e;
+  --radius: 16px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration: 160ms;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111113;
+    --surface: #1c1c1f;
+    --surface-2: #26262a;
+    --line: #2f2f34;
+    --ink: #ededf0;
+    --ink-muted: #a0a0a8;
+    --accent: #f26a2e;
+    --on-accent: #111113;
+    --danger: #ff7a6e;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration: 0ms; }
+}
+
+
+/* Layout tokens for tabs: spacing of the seamless flow. */
+:root {
+  --gap-section: 28px;
+  --gap-item: 4px 16px;
+  --item-min: 150px;
+  --frame-bg: var(--surface);
+  --frame-line: var(--line);
+}
+@media (min-width: 700px) {
+  :root { --item-min: 190px; --gap-section: 36px; }
+}

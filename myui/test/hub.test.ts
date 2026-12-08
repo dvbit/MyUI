@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { ServerMessage } from "../src/shared/protocol";
-import { FLUSH_MS, Hub } from "../src/server/hub";
+import { FLUSH_MS, Hub, type HubEvent } from "../src/server/hub";
 
 const collect = () => {
-  const sent: ServerMessage[] = [];
+  const sent: HubEvent[] = [];
   return { sent, hub: new Hub((m) => sent.push(m)) };
 };
 
@@ -13,7 +12,7 @@ describe("Hub", () => {
     hub.ingest({ a: { "light.a": { s: "on" }, "light.b": { s: "off" } } }, true);
     hub.ingest({ a: { "light.a": { s: "on" } } }, true);
     expect([...hub.entities.keys()]).toEqual(["light.a"]);
-    expect(sent.at(-1)).toEqual({ t: "patch", upsert: [], remove: ["light.b"] });
+    expect(sent.at(-1)).toEqual({ t: "patch", upsert: [], remove: ["light.b"], structural: true });
   });
 
   test("updates within one frame go out as a single patch", async () => {
@@ -24,7 +23,7 @@ describe("Hub", () => {
     expect(sent).toHaveLength(0);
     await Bun.sleep(FLUSH_MS + 10);
     expect(sent).toHaveLength(1);
-    const patch = sent[0] as Extract<ServerMessage, { t: "patch" }>;
+    const patch = sent[0] as Extract<HubEvent, { t: "patch" }>;
     expect(patch.upsert.map((e) => e.state)).toEqual(["10"]);
   });
 

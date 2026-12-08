@@ -15,6 +15,10 @@ let ws: WebSocket | null = null;
 let retry = 0;
 const outbox: ClientMessage[] = [];
 
+/** The tab this screen shows; told to the server again after every reconnect. */
+let shown: string | null = null;
+
+let pendingTab = "";
 let upsert = new Map<string, Entity>();
 let remove = new Set<string>();
 let scheduled = false;
@@ -22,12 +26,16 @@ let scheduled = false;
 function flush() {
   scheduled = false;
   if (!upsert.size && !remove.size) return;
-  scope.postMessage({ t: "patch", upsert: [...upsert.values()], remove: [...remove] } satisfies FromWorker);
+  scope.postMessage({ t: "patch", tab: pendingTab, upsert: [...upsert.values()], remove: [...remove] } satisfies FromWorker);
   upsert = new Map();
   remove = new Set();
 }
 
 function queuePatch(msg: Extract<ServerMessage, { t: "patch" }>) {
+  if (msg.tab !== pendingTab) {
+    flush();
+    pendingTab = msg.tab;
+  }
   for (const e of msg.upsert) {
     upsert.set(e.entity_id, e);
     remove.delete(e.entity_id);
@@ -48,12 +56,13 @@ function connect() {
   socket.onopen = () => {
     retry = 0;
     scope.postMessage({ t: "socket", open: true } satisfies FromWorker);
+    if (shown) socket.send(JSON.stringify({ t: "open", tab: shown } satisfies ClientMessage));
     for (const m of outbox.splice(0)) socket.send(JSON.stringify(m));
   };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(String(ev.data)) as ServerMessage;
     if (msg.t === "patch") return queuePatch(msg);
-    if (msg.t === "hello") {
+    if (msg.t === "view") {
       // A fresh snapshot replaces anything still queued.
       upsert = new Map();
       remove = new Set();
@@ -72,6 +81,12 @@ scope.onmessage = (ev: MessageEvent<ToWorker>) => {
   if (msg.t === "init") {
     url = msg.url;
     connect();
+    return;
+  }
+  if (msg.t === "open") {
+    shown = msg.tab;
+    // Not queued: on reconnect the latest tab is sent anyway.
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
     return;
   }
   if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));

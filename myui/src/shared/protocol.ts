@@ -1,10 +1,8 @@
 /** Messages between the MyUI server and a screen, over /api/live. */
 import type { Entity } from "./entities";
+import type { TabSummary, TabView } from "./tabs";
 
-export interface Area {
-  area_id: string;
-  name: string;
-}
+export type { Area } from "./tabs";
 
 export interface User {
   id: string | null;
@@ -12,33 +10,32 @@ export interface User {
   displayName: string | null;
 }
 
-/** Server to screen. */
+/** Server to screen. A screen only ever receives entities of the tab it shows. */
 export type ServerMessage =
-  | {
-      t: "hello";
-      user: User;
-      haLanguage: string | null;
-      entities: Entity[];
-      areas: Area[];
-      /** entity_id -> area_id, from the entity and device registries. */
-      entityAreas: Record<string, string>;
-      /** Hidden, disabled, config and diagnostic entities: not shown as tiles. */
-      excluded: string[];
-    }
-  | { t: "patch"; upsert: Entity[]; remove: string[] }
-  | { t: "areas"; areas: Area[]; entityAreas: Record<string, string>; excluded: string[] }
+  | { t: "hello"; user: User; haLanguage: string | null; tabs: TabSummary[] }
+  /** The tab list changed (tabs file edited, rooms renamed…). */
+  | { t: "tabs"; tabs: TabSummary[] }
+  /** Full picture of the shown tab: its layout and every entity in it. */
+  | { t: "view"; view: TabView; entities: Entity[] }
+  /** Live changes to entities of the shown tab. */
+  | { t: "patch"; tab: string; upsert: Entity[]; remove: string[] }
   | { t: "ha"; connected: boolean }
   | { t: "result"; id: number; ok: boolean; error?: string };
 
 /** Screen to server. */
-export type ClientMessage = {
-  t: "call";
-  id: number;
-  domain: string;
-  service: string;
-  entity_id: string;
-  data?: Record<string, unknown>;
-};
+export type ClientMessage =
+  /** Show this tab: from now on, only its entities are sent. */
+  | { t: "open"; tab: string }
+  | {
+      t: "call";
+      id: number;
+      domain: string;
+      service: string;
+      entity_id: string;
+      data?: Record<string, unknown>;
+    };
+
+export type CallMessage = Extract<ClientMessage, { t: "call" }>;
 
 /** Services a screen may call in v1, per domain. Everything else is refused. */
 export const ALLOWED_SERVICES: Record<string, readonly string[]> = {
@@ -51,7 +48,7 @@ export const ALLOWED_SERVICES: Record<string, readonly string[]> = {
   script: ["turn_on"],
 };
 
-export function isAllowedCall(msg: ClientMessage): boolean {
+export function isAllowedCall(msg: CallMessage): boolean {
   if (!/^[a-z_]+\.[a-z0-9_]+$/.test(msg.entity_id)) return false;
   if (!msg.entity_id.startsWith(`${msg.domain}.`)) return false;
   return ALLOWED_SERVICES[msg.domain]?.includes(msg.service) ?? false;
